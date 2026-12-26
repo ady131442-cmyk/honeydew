@@ -1,0 +1,38 @@
+name: Build Studioku APK
+on: workflow_dispatch
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Identitas sementara
+        run: |
+          sed -i "s/applicationId = 'dev.daijro.honeydew'/applicationId = 'id.studioku.app'/; s/'app_name', 'Honeydew Debug'/'app_name', 'Studioku'/; s/applicationIdSuffix = '.debug'/applicationIdSuffix = ''/" android/app/build.gradle
+          # Matikan update ke rilis asli (nama pengguna GitHub tidak boleh memakai "_")
+          sed -i 's#daijro/honeydew#_nonaktif_/studioku#g' src/update.rs
+          grep -q "id.studioku.app" android/app/build.gradle
+          ! grep -q "daijro/honeydew" src/update.rs
+      - uses: dtolnay/rust-toolchain@1.91.0
+        with:
+          targets: aarch64-linux-android, armv7-linux-androideabi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Alat build
+        run: |
+          sudo apt-get update && sudo apt-get install -y libclang-dev
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.0.13004108'
+          cargo install cargo-ndk --version 4.1.2 --locked
+      - name: Build
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.0.13004108"
+          tools/android-dist.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studioku-apk
+          path: target/honeydew-android-*-debug.apk
+          
